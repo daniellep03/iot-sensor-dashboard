@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: iot-sensor-dashboard
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: MQTT_URL
+        value: mqtt://mqtt.uvucs.org:1883
+      - key: PORT
+        value: 3000

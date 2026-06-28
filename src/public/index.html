@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>IoT Sensor Dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #94a3b8; margin-bottom: 20px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: #1e293b; border-radius: 10px; padding: 16px; border: 1px solid #334155; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .offline { background: #475569; }
+  .connecting { background: #f59e0b; color: #1e293b; }
+  .online { background: #22c55e; color: #052e16; }
+  .alerting { background: #ef4444; }
+  .error { background: #7f1d1d; }
+  .value { font-size: 26px; font-weight: 700; margin: 8px 0; }
+  .meta { font-size: 12px; color: #94a3b8; }
+  .rejected { color: #ef4444; font-weight: 600; }
+  #log { margin-top: 24px; background: #1e293b; border-radius: 10px; padding: 12px; height: 220px; overflow-y: auto; font-size: 12px; font-family: monospace; border: 1px solid #334155; }
+  .agg { margin-top: 24px; }
+  .agg-row { display: flex; gap: 16px; font-size: 13px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+  <h1>IoT Sensor Dashboard — Sprint 2</h1>
+  <div class="sub">Live data over MQTT pub-sub &rarr; Content Filter &rarr; Content Enricher &rarr; Aggregator, governed by per-device state charts</div>
+
+  <div class="grid" id="cards"></div>
+
+  <div class="agg" id="aggregates"></div>
+
+  <h3>Event log</h3>
+  <div id="log"></div>
+
+  <script>
+    const cardsEl = document.getElementById("cards");
+    const logEl = document.getElementById("log");
+    const aggEl = document.getElementById("aggregates");
+    const cards = new Map();
+    const aggs = new Map();
+
+    function ensureCard(deviceId) {
+      if (cards.has(deviceId)) return cards.get(deviceId);
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <h3>${deviceId}</h3>
+        <span class="badge offline" data-role="badge">offline</span>
+        <div class="value" data-role="value">--</div>
+        <div class="meta" data-role="meta"></div>
+      `;
+      cardsEl.appendChild(card);
+      cards.set(deviceId, card);
+      return card;
+    }
+
+    function log(line) {
+      const div = document.createElement("div");
+      div.textContent = line;
+      logEl.prepend(div);
+      while (logEl.children.length > 100) logEl.removeChild(logEl.lastChild);
+    }
+
+    function renderAggregates() {
+      aggEl.innerHTML = "<h3>Rolling aggregates (5s window)</h3>" +
+        [...aggs.entries()].map(([type, s]) =>
+          `<div class="agg-row"><b>${type}</b> avg=${s.avg.toFixed(2)} min=${s.min.toFixed(2)} max=${s.max.toFixed(2)} n=${s.count}</div>`
+        ).join("");
+    }
+
+    const ws = new WebSocket(`ws://${location.host}`);
+    ws.onmessage = (msg) => {
+      const event = JSON.parse(msg.data);
+      if (event.kind === "reading") {
+        const { reading, accepted, deviceState } = event;
+        const card = ensureCard(reading.deviceId);
+        card.querySelector('[data-role="badge"]').textContent = deviceState;
+        card.querySelector('[data-role="badge"]').className = `badge ${deviceState}`;
+        const valueEl = card.querySelector('[data-role="value"]');
+        valueEl.textContent = accepted ? reading.calibratedValue : "rejected";
+        valueEl.className = accepted ? "value" : "value rejected";
+        card.querySelector('[data-role="meta"]').textContent =
+          `${reading.sensorType} @ ${reading.location} | raw=${reading.rawValue}`;
+        log(`[${new Date(reading.ts).toLocaleTimeString()}] ${reading.deviceId} ${reading.sensorType}=${reading.rawValue} accepted=${accepted} state=${deviceState}`);
+      } else if (event.kind === "aggregate") {
+        aggs.set(event.sensorType, event.summary);
+        renderAggregates();
+        log(`[agg] ${event.sensorType} avg=${event.summary.avg.toFixed(2)} (n=${event.summary.count})`);
+      }
+    };
+    ws.onopen = () => log("connected to dashboard websocket");
+    ws.onclose = () => log("websocket closed");
+  </script>
+</body>
+</html>

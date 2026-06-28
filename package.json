@@ -1,0 +1,35 @@
+{
+  "name": "iot-sensor-dashboard",
+  "version": "1.0.0",
+  "description": "Sprint 2 - Messaging-Rich IoT Sensor Dashboard",
+  "main": "dist/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/server.js",
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "sim": "ts-node-dev --respawn --transpile-only src/sensors/simulate.ts",
+    "broker": "ts-node-dev --respawn --transpile-only src/broker/localBroker.ts",
+    "test": "jest"
+  },
+  "dependencies": {
+    "aedes": "^0.51.3",
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2",
+    "mqtt": "^5.10.1",
+    "uuid": "^9.0.1",
+    "ws": "^8.18.0",
+    "xstate": "^5.18.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.14.9",
+    "@types/uuid": "^9.0.8",
+    "@types/ws": "^8.5.12",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.5.4"
+  }
+}
